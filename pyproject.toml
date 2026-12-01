@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adaptive-strategy-engine"
+version = "0.1.0"
+description = "Bounded, falsifiable parameter adaptation for a trading strategy, with no broker and no data layer."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = []
+
+[tool.setuptools]
+packages = ["adaptive_engine"]
+
+[tool.setuptools.package-data]
+adaptive_engine = ["py.typed"]
