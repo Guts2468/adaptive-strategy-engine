@@ -79,6 +79,20 @@ class GateTests(unittest.TestCase):
         self.assertTrue(allowed)
         self.assertIsNotNone(incident)
 
+    def test_enabled_gate_loads_params_without_import_errors(self):
+        # The extraction once left a deferred `from agents...` import inside
+        # this path: the disabled-path test passed and the enabled path raised.
+        os.environ["EXP_ENGINE_ENABLED"] = "true"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "params.json"
+            path.write_text(json.dumps(
+                params.render_document(dict(params.DEFAULTS),
+                                       "2026-12-01T00:00:00Z")),
+                encoding="utf-8")
+            allowed, incident = gate.review_candidate({}, params_path=path)
+        self.assertIsInstance(allowed, bool)
+        self.assertIsNone(incident)
+
     def test_only_the_exact_word_true_enables_the_gate(self):
         for value in ("1", "yes", "TRUE-ish", ""):
             os.environ["EXP_ENGINE_ENABLED"] = value

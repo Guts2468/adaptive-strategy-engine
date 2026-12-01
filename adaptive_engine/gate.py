@@ -34,7 +34,8 @@ from pathlib import Path
 
 # Path-injected like the tuner; the family layout under the home directory is
 # the convention, not a hard dependency.
-ENGINE_HOME = Path(os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
+ENGINE_HOME = Path(
+    os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
 DEFAULT_PARAMS_PATH = ENGINE_HOME / "params" / "params.json"
 OPERATOR_INPUTS = ENGINE_HOME / "params" / "operator_inputs.json"
 
@@ -167,7 +168,7 @@ def _fee_floor_fraction(path=None):
 
 def _load(params_path):
     try:
-        from agents.experimental_params import load_params_file
+        from .params import load_params_file
     except ImportError:
         try:
             from experimental_params import load_params_file

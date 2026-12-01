@@ -102,7 +102,7 @@ ENTRY_KEYS = frozenset({"value", "min", "max", "step"})
 TOP_KEYS = frozenset(
     {"schema_version", "updated_at", "best_known", "params", "history"}
 )
-PARAMS_RELATIVE = Path(".a0proj") / "engine" / "params.json"
+PARAMS_RELATIVE = Path("params") / "params.json"
 
 
 def to_decimal(value):

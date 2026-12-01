@@ -88,6 +88,11 @@ python -B -X utf8 -m unittest discover -s tests
 
 ## Provenance
 
+**Generated, never hand-edited.** The five modules are produced by
+`tools/export_engine.py --write` in `trade_system_exp_design`; that tool's
+`--check` mode fails on any drift, and it refuses the export when a source
+anchor it depends on has moved. Edit the source repository, then re-export.
+
 Extracted 2026-12-01 from `trade_system_exp_design` after an audit found the
 originating loop closing an investigation line on a hand-authored ledger whose
 arithmetic did not measure its own falsifier. The extraction keeps the fixes:

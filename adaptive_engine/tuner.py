@@ -56,8 +56,9 @@ from pathlib import Path
 # The engine is path-injected: nothing here assumes the caller's repository
 # layout. ADAPTIVE_ENGINE_HOME (or the working directory) is the default root;
 # every entry point also takes an explicit path.
-ENGINE_HOME = Path(os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
-REPO_ROOT = ENGINE_HOME
+ENGINE_HOME = Path(
+    os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
+
 
 from .params import (
     PARAM_SPEC,
@@ -183,7 +184,8 @@ def _write_params(path, values, now, best_known, history):
 
 
 def _write_ledger(name, payload, ledger_dir=None):
-    ledger_dir = Path(ledger_dir) if ledger_dir is not None else _default_ledger_dir()
+    ledger_dir = (Path(ledger_dir) if ledger_dir is not None
+                  else _default_ledger_dir())
     ledger_dir.mkdir(parents=True, exist_ok=True)
     path = ledger_dir / f"{name}.json"
     tmp = path.with_suffix(".tmp")
@@ -242,8 +244,10 @@ def _resolve_drift_anchor(history, sl_key, values):
 def do_adapt(tag, outcomes_path, now, params_path=None,
              ledger_dir=None, atr_pct=None,
              assume_fee_floor_pass=False):
-    params_path = Path(params_path) if params_path is not None else _default_params_path()
-    ledger_dir = Path(ledger_dir) if ledger_dir is not None else _default_ledger_dir()
+    params_path = (Path(params_path) if params_path is not None
+                   else _default_params_path())
+    ledger_dir = (Path(ledger_dir) if ledger_dir is not None
+                  else _default_ledger_dir())
     loaded = load_params_file(params_path)
     if loaded["status"] != "ok":
         return {"status": "error", "problems": loaded["problems"]}
@@ -500,8 +504,10 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
 
 def do_evaluate(tag, outcomes_path, now, params_path=None,
                 ledger_dir=None):
-    params_path = Path(params_path) if params_path is not None else _default_params_path()
-    ledger_dir = Path(ledger_dir) if ledger_dir is not None else _default_ledger_dir()
+    params_path = (Path(params_path) if params_path is not None
+                   else _default_params_path())
+    ledger_dir = (Path(ledger_dir) if ledger_dir is not None
+                  else _default_ledger_dir())
     loaded = load_params_file(params_path)
     if loaded["status"] != "ok":
         return {"status": "error", "problems": loaded["problems"]}
