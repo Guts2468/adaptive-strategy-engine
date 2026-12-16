@@ -94,7 +94,7 @@ is `{"maker_fee_per_side": "0.0050", "taker_fee_per_side": "0.0090"}`.
 python -B -X utf8 -m unittest discover -s tests
 ```
 
-42 tests, no network, no fixtures on disk beyond a temporary directory.
+43 tests, no network, no fixtures on disk beyond a temporary directory.
 
 ## Provenance
 

@@ -16,20 +16,32 @@ A host normally computes one set of market indicators and derives two views:
 * ``GateIndicators`` is that same ``raw_indicators`` dict viewed by
   ``gate.review_candidate``: raw price/index values plus ``atr_pct`` as a
   PERCENT number (``gate.indicator_votes`` divides it by 100 to obtain the
-  internal ``atr_fraction`` fraction). The gate does not read a top-level
-  ``atr_fraction`` or top-level ``atr_pct``; both live in ``raw_indicators``.
+  internal ``atr_fraction`` fraction). The canonical host ATR input is
+  ``raw_indicators.atr_pct`` only; top-level ``atr_pct``/``atr_fraction`` and
+  ``raw_indicators.atr_fraction`` are not accepted inputs and are flagged by
+  the validators as ambiguous.
 
 Lookalike names are not interchangeable across modules:
 
+* entry reads ``sentiment`` (canonical label); ``news_sentiment`` is legacy
+  tolerated context only and ``order_book_tiebreaker`` is tolerated context
+  only. Neither is read by the current ``entry.py`` runtime.
 * entry reads ``price_change_pct`` (PERCENT), ``rsi`` (index points),
   ``consecutive_higher_closes`` (count), and prices (``bb_lower``).
 * gate reads ``raw_indicators.atr_pct`` (PERCENT) and divides it to a
-  FRACTION internally; its ``bb_*``/EMA/MACD fields are price units.
+  FRACTION internally; its ``bb_*``/EMA/MACD fields are price units. MACD
+  histogram fields are compared by sign/zero-crossing only, never converted to
+  percent.
 * ``trailing`` policy percent fields are PERCENT above entry, while
   ``min_increment_bps`` is BASIS POINTS.
 * ``OutcomeRecord.gross_fraction`` and tuner params are FRACTIONS
   (0.015 = 1.5%); entry decision stop/target fields are PERCENT
   (1.5 = 1.5%).
+
+Dormant host-owned params (``vol_gate_enabled``, ``fee_gate_enabled``,
+``veto_bearish_block``, ``vol_scale``, ``trailing_atr_mult``) remain in
+``PARAM_SPEC`` for schema compatibility. The engine persists and validates
+them but does not enforce them; hosts must enforce or ignore them consciously.
 
 Use :func:`pct_to_fraction` / :func:`fraction_to_pct` at those boundaries
 instead of guessing by hand.
@@ -39,6 +51,14 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, TypedDict
 
 NumberLike = str | int | float | Decimal
+
+DORMANT_HOST_OWNED_PARAMS = frozenset({
+    "vol_gate_enabled",
+    "fee_gate_enabled",
+    "veto_bearish_block",
+    "vol_scale",
+    "trailing_atr_mult",
+})
 
 
 class PerTimeframeReport(TypedDict, total=False):
@@ -96,8 +116,7 @@ class GateIndicators(TypedDict, total=False):
     bb_upper: NumberLike  # PRICE units.
     bb_middle: NumberLike  # PRICE units.
     bb_lower: NumberLike  # PRICE units.
-    atr_pct: NumberLike  # PERCENT of price; gate converts to atr_fraction.
-    atr_fraction: NumberLike  # FRACTION of price; derived vote key, not gate input.
+    atr_pct: NumberLike  # PERCENT of price; canonical ATR input; gate derives atr_fraction.
     recent_48_candle_range_pct: NumberLike  # PERCENT; read by entry, not gate.
     error: str  # If present, gate treats raw_indicators as unavailable (no opinion).
 
@@ -109,17 +128,18 @@ class MultiTimeframeReport(TypedDict, total=False):
 class AnalystReport(TypedDict, total=False):
     """Analyst report dict consumed by ``entry.evaluate_entry_policy``.
 
-    ``sentiment`` is the label actually read by ``entry._sentiment_label``
-    (string or object with ``label``). ``news_sentiment`` and
-    ``order_book_tiebreaker`` are accepted host context keys but are not read
-    by the current entry.py code; they are not required by the validator.
+    ``sentiment`` is the canonical label actually read by
+    ``entry._sentiment_label`` (string or object with ``label``).
+    ``news_sentiment`` is legacy tolerated context only and
+    ``order_book_tiebreaker`` is tolerated context only; neither is read by
+    the current entry.py code and neither is required by the validator.
     """
 
     product_id: str  # Optional; fallback id in build_entry_policy_shadow.
     current_price: NumberLike  # PRICE units; top-level price read by entry.
-    sentiment: str | dict[str, Any]  # String label or {"label": ...} object.
-    news_sentiment: str | dict[str, Any]  # Tolerated context; NOT read by entry.py.
-    order_book_tiebreaker: Any  # Tolerated context; NOT read by entry.py.
+    sentiment: str | dict[str, Any]  # Canonical string label or {"label": ...}.
+    news_sentiment: str | dict[str, Any]  # Legacy tolerated context; never read by entry.py.
+    order_book_tiebreaker: Any  # Tolerated context; never read by entry.py; no runtime effect.
     multi_timeframe: MultiTimeframeReport
     raw_indicators: GateIndicators
     decision: EntryDecision  # Example bundle only; engine takes decision separately.
@@ -362,6 +382,17 @@ def validate_gate_report(report: Any) -> list[str]:
                 errors.append(f"raw_indicators.{key} is required")
             else:
                 _check_number(errors, f"raw_indicators.{key}", raw.get(key))
+        if "atr_fraction" in raw:
+            errors.append(
+                "raw_indicators.atr_fraction is not an input; "
+                "provide raw_indicators.atr_pct (PERCENT)"
+            )
+        for key in ("atr_pct", "atr_fraction"):
+            if key in report:
+                errors.append(
+                    f"{key} is not a top-level input; "
+                    "provide raw_indicators.atr_pct (PERCENT)"
+                )
         if raw.get("current_price") is not None and _finite_number(
             raw.get("current_price")
         ):
@@ -387,6 +418,7 @@ def fraction_to_pct(value: NumberLike) -> Decimal:
 
 __all__ = [
     "AnalystReport",
+    "DORMANT_HOST_OWNED_PARAMS",
     "EntryDecision",
     "GateIndicators",
     "MultiTimeframeReport",

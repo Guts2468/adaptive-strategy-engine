@@ -88,6 +88,62 @@ class IntegrationContractTests(unittest.TestCase):
         del decision_deleted["decision"]["stop_loss_pct"]
         self.assertTrue(contracts.validate_analyst_report(decision_deleted))
 
+    def test_contract_decisions_for_sentiment_atr_and_dormant_params(self):
+        report = _load_example("analyst_report.json")
+        legacy = copy.deepcopy(report)
+        legacy.pop("sentiment")
+        legacy["news_sentiment"] = {"label": "BEARISH"}
+        self.assertTrue(
+            any(
+                "sentiment is required" in error
+                for error in contracts.validate_analyst_report(legacy)
+            )
+        )
+        context = copy.deepcopy(report)
+        context["order_book_tiebreaker"] = {"imbalance": "0.42"}
+        self.assertEqual(contracts.validate_analyst_report(context), [])
+        self.assertTrue(
+            entry.evaluate_entry_policy(context, context["decision"])["eligible"]
+        )
+
+        top_atr = copy.deepcopy(report)
+        top_atr["atr_pct"] = "1.5"
+        top_atr["atr_fraction"] = "0.015"
+        self.assertEqual(
+            contracts.validate_gate_report(top_atr),
+            [
+                "atr_pct is not a top-level input; "
+                "provide raw_indicators.atr_pct (PERCENT)",
+                "atr_fraction is not a top-level input; "
+                "provide raw_indicators.atr_pct (PERCENT)",
+            ],
+        )
+        raw_fraction = copy.deepcopy(report)
+        raw_fraction["raw_indicators"]["atr_fraction"] = "0.015"
+        self.assertEqual(
+            contracts.validate_gate_report(raw_fraction),
+            [
+                "raw_indicators.atr_fraction is not an input; "
+                "provide raw_indicators.atr_pct (PERCENT)"
+            ],
+        )
+        self.assertTrue(contracts.validate_analyst_report(raw_fraction))
+
+        self.assertNotIn("atr_fraction", contracts.GateIndicators.__annotations__)
+        self.assertEqual(
+            contracts.DORMANT_HOST_OWNED_PARAMS,
+            {
+                "vol_gate_enabled",
+                "fee_gate_enabled",
+                "veto_bearish_block",
+                "vol_scale",
+                "trailing_atr_mult",
+            },
+        )
+        self.assertTrue(
+            contracts.DORMANT_HOST_OWNED_PARAMS <= set(params.PARAM_SPEC)
+        )
+
     def test_validators_never_raise_on_malformed_inputs(self):
         for value in (None, [], "not a dict", 3):
             self.assertTrue(contracts.validate_analyst_report(value))
