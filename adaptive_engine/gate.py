@@ -34,10 +34,20 @@ from pathlib import Path
 
 # Path-injected like the tuner; the family layout under the home directory is
 # the convention, not a hard dependency.
-ENGINE_HOME = Path(
-    os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
-DEFAULT_PARAMS_PATH = ENGINE_HOME / "params" / "params.json"
-OPERATOR_INPUTS = ENGINE_HOME / "params" / "operator_inputs.json"
+def _engine_home() -> Path:
+    """Resolve the engine home lazily at call time, never at import time."""
+    return Path(
+        os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
+
+
+def _default_params_path() -> Path:
+    """Default parameter document for this home directory."""
+    return _engine_home() / "params" / "params.json"
+
+
+def _default_operator_inputs() -> Path:
+    """Default operator fee/inventory file for this home directory."""
+    return _engine_home() / "params" / "operator_inputs.json"
 
 # Bollinger(20, 2 sigma): the band width spans 4 sigma.
 BB_SIGMA_DIVISOR = 4.0
@@ -149,7 +159,7 @@ def _fee_floor_fraction(path=None):
     """
     try:
         doc = json.loads(
-            (Path(path) if path else OPERATOR_INPUTS).read_text(
+            (Path(path) if path else _default_operator_inputs()).read_text(
                 encoding="utf-8"
             )
         )
@@ -181,17 +191,19 @@ def _load(params_path):
     return loaded["values"], None
 
 
-def review_candidate(report, params_path=None):
+def review_candidate(report, params_path=None, enabled=None, fee_path=None):
     """Return ``(allowed, incident)`` for one already-gated candidate.
 
     ``allowed`` is False only when the engine is enabled, its params load
     cleanly, and the candidate is positively vetoed by the kernel. Every
-    other path returns True so baseline admission is preserved.
+    other path returns True so baseline admission is preserved. ``enabled``
+    overrides the inline-env opt-in when explicitly provided.
     """
-    if not engine_enabled():
+    is_enabled = engine_enabled() if enabled is None else bool(enabled)
+    if not is_enabled:
         return True, None
 
-    path = Path(params_path) if params_path else DEFAULT_PARAMS_PATH
+    path = Path(params_path) if params_path else _default_params_path()
     params, incident = _load(path)
     if params is None:
         return True, incident
@@ -207,13 +219,13 @@ def review_candidate(report, params_path=None):
     # spent on a trade that pays to lose. Veto-only: a missing fee
     # file, a disabled guard, or an unknown ATR preserves baseline
     # admission.
-    if _atr_fee_floor_veto(votes, params):
+    if _atr_fee_floor_veto(votes, params, fee_path=fee_path):
         return False, (
             "engine veto: ATR-implied target %.4f below fee floor %.4f "
             "(economically invalid)"
             % (
                 _atr_target_fraction(votes, params),
-                _fee_floor_fraction(),
+                _fee_floor_fraction(fee_path),
             )
         )
 
@@ -257,7 +269,7 @@ def _atr_target_fraction(votes, params):
     return effective * votes["atr_fraction"]
 
 
-def _atr_fee_floor_veto(votes, params):
+def _atr_fee_floor_veto(votes, params, fee_path=None):
     """True when the ATR-implied target cannot clear the operator fee floor.
 
     Active only when the engine is on, both ATR-mode and the guard are
@@ -272,7 +284,7 @@ def _atr_fee_floor_veto(votes, params):
     atr_fraction = votes.get("atr_fraction")
     if atr_fraction is None or atr_fraction <= 0.0:
         return False
-    floor = _fee_floor_fraction()
+    floor = _fee_floor_fraction(fee_path)
     if floor is None:
         return False
     return _atr_target_fraction(votes, params) < floor

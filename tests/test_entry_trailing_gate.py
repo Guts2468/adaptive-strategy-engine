@@ -100,6 +100,75 @@ class GateTests(unittest.TestCase):
         os.environ["EXP_ENGINE_ENABLED"] = "true"
         self.assertTrue(gate.engine_enabled())
 
+    def test_enabled_keyword_overrides_the_env_var(self):
+        os.environ.pop("EXP_ENGINE_ENABLED", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "params.json"
+            broken.write_text("{not json", encoding="utf-8")
+            allowed, incident = gate.review_candidate(
+                {}, params_path=broken, enabled=False)
+            self.assertTrue(allowed)
+            self.assertIsNone(incident)
+            allowed, incident = gate.review_candidate(
+                {}, params_path=broken, enabled=True)
+            self.assertTrue(allowed)
+            self.assertIsNotNone(incident)
+        os.environ["EXP_ENGINE_ENABLED"] = "true"
+        allowed, incident = gate.review_candidate(
+            {}, params_path=broken, enabled=False)
+        self.assertTrue(allowed)
+        self.assertIsNone(incident)
+
+    def test_fee_path_is_wired_into_the_atr_fee_floor_veto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            params_path = root / "params.json"
+            params_path.write_text(json.dumps(params.render_document(
+                dict(params.DEFAULTS), "2026-12-01T00:00:00Z")),
+                encoding="utf-8")
+            low = root / "low.json"
+            low.write_text(json.dumps({
+                "maker_fee_per_side": "0.0001",
+                "taker_fee_per_side": "0.0001",
+            }), encoding="utf-8")
+            high = root / "high.json"
+            high.write_text(json.dumps({
+                "maker_fee_per_side": "0.05",
+                "taker_fee_per_side": "0.09",
+            }), encoding="utf-8")
+            report = {"raw_indicators": {
+                "current_price": 85, "ema_fast": 90, "ema_slow": 80,
+                "macd_histogram": 1, "rsi": 25, "bb_upper": 110,
+                "bb_middle": 100, "bb_lower": 90, "atr_pct": 0.5,
+            }}
+            allowed, incident = gate.review_candidate(
+                report, params_path=params_path, enabled=True, fee_path=low)
+            self.assertTrue(allowed, incident)
+            self.assertIsNone(incident)
+            allowed, incident = gate.review_candidate(
+                report, params_path=params_path, enabled=True, fee_path=high)
+            self.assertFalse(allowed)
+            self.assertIn("fee floor", incident)
+
+    def test_gate_defaults_resolve_engine_home_lazily(self):
+        previous = os.environ.get("ADAPTIVE_ENGINE_HOME")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                os.environ["ADAPTIVE_ENGINE_HOME"] = tmp
+                self.assertEqual(
+                    gate._default_params_path(),
+                    (Path(tmp) / "params" / "params.json").resolve(),
+                )
+                self.assertEqual(
+                    gate._default_operator_inputs(),
+                    (Path(tmp) / "params" / "operator_inputs.json").resolve(),
+                )
+        finally:
+            if previous is None:
+                os.environ.pop("ADAPTIVE_ENGINE_HOME", None)
+            else:
+                os.environ["ADAPTIVE_ENGINE_HOME"] = previous
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

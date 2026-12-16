@@ -56,11 +56,14 @@ from pathlib import Path
 # The engine is path-injected: nothing here assumes the caller's repository
 # layout. ADAPTIVE_ENGINE_HOME (or the working directory) is the default root;
 # every entry point also takes an explicit path.
-ENGINE_HOME = Path(
-    os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
+def _engine_home() -> Path:
+    """Resolve the engine home lazily at call time, never at import time."""
+    return Path(
+        os.environ.get("ADAPTIVE_ENGINE_HOME", Path.cwd())).resolve()
 
 
 from .params import (
+    MIN_REWARD_RISK,
     PARAM_SPEC,
     clip_values,
     load_params_file,
@@ -69,23 +72,23 @@ from .params import (
 
 def _default_params_path() -> Path:
     """Default parameter document for this home directory."""
-    return ENGINE_HOME / "params" / "params.json"
+    return _engine_home() / "params" / "params.json"
 
 
 def _default_operator_inputs() -> Path:
     """Default operator fee/inventory file for this home directory."""
-    return ENGINE_HOME / "params" / "operator_inputs.json"
+    return _engine_home() / "params" / "operator_inputs.json"
 
 
 def _default_ledger_dir() -> Path:
     """Default adaptation ledger directory for this home directory."""
-    return ENGINE_HOME / "ledgers" / "autoadapt"
+    return _engine_home() / "ledgers" / "autoadapt"
 FALLBACK_MAKER_FEE = Decimal("0.0040")
 # Operator-authorized guards (2026-11-28): the smallest target fraction
 # that can still clear round-trip fees plus the operator margin, and the
 # committed 1.3:1 reward:risk floor. Neither constant is ever relaxed.
 FEE_FLOOR_MARGIN = Decimal("0.005")
-RR_TARGET_RATIO = Decimal("1.3")
+RR_TARGET_RATIO = MIN_REWARD_RISK
 # Cumulative-drift bound (2026-11-30): the widest hard stop, as a
 # multiple of the drift anchor, that the tuner may ever write. This is a
 # policy constant the operator may change; it is never relaxed silently
@@ -243,7 +246,8 @@ def _resolve_drift_anchor(history, sl_key, values):
 
 def do_adapt(tag, outcomes_path, now, params_path=None,
              ledger_dir=None, atr_pct=None,
-             assume_fee_floor_pass=False):
+             assume_fee_floor_pass=False,
+             maker_fee_path=None, guard_fee_path=None):
     params_path = (Path(params_path) if params_path is not None
                    else _default_params_path())
     ledger_dir = (Path(ledger_dir) if ledger_dir is not None
@@ -254,7 +258,29 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
     values = loaded["values"]
     if values.get("adaptive_tuner_enabled", 0.0) < 1.0:
         return {"status": "disabled", "tag": tag}
-    maker_fee = load_maker_fee()
+    raw = _read_doc(params_path)
+    pending = [
+        entry for entry in raw.get("history", [])
+        if isinstance(entry, dict)
+        and entry.get("falsifier_state") == "pending"
+    ]
+    if pending:
+        ledger = _write_ledger(f"{tag}-adapt", {
+            "iteration": "011-autoadapt",
+            "tag": tag,
+            "kind": "adapt",
+            "at": now,
+            "decision": "REJECTED_PENDING_EXISTS",
+            "pending_tag": pending[-1].get("tag"),
+            "reason": (
+                "a pending falsifier exists; evaluate or resolve it "
+                "before another adaptation"
+            ),
+        }, ledger_dir)
+        return {"status": "rejected_pending_exists", "tag": tag,
+                "pending_tag": pending[-1].get("tag"),
+                "ledger": str(ledger)}
+    maker_fee = load_maker_fee(maker_fee_path)
     fractions = load_outcomes(outcomes_path)
     streak_length = int(values["adapt_loss_streak"])
     if len(fractions) < streak_length:
@@ -268,20 +294,19 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
         return {"status": "no_adaptation",
                 "reason": "loss-streak condition not met",
                 "streak_nets": [str(f - round_trip) for f in streak]}
-    guard_fee = load_guard_fee()
+    guard_fee = load_guard_fee(guard_fee_path)
     fee_floor = Decimal(2) * guard_fee + FEE_FLOOR_MARGIN
     # The fee floor is not a tunable. A parameter value that can silently
     # switch off the floor the runbook calls hard is the hole the 2026-12-01
     # audit found; the runtime veto (agents/experimental_engine_gate.py) keeps
     # its own operator knob, but an automated adaptation never skips the guard.
     guards_on = True
-    raw = _read_doc(params_path)
     if _dec(values.get("atr_exits_enabled", 0.0)) >= 1.0:
         sl_key, tp_key = "sl_atr_mult", "tp_atr_mult"
         exit_mode = "atr"
         new_sl = _dec(values[sl_key]) + Decimal(str(PARAM_SPEC[sl_key][2]))
         new_tp = _dec(values[tp_key]) - Decimal(str(PARAM_SPEC[tp_key][2]))
-        rr_floor = RR_TARGET_RATIO * new_sl
+        rr_floor = MIN_REWARD_RISK * new_sl
         rr_clamped = new_tp < rr_floor
         if rr_clamped:
             # A widened stop may never imply less than 1.3:1 reward —
@@ -298,6 +323,27 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
                 _dec(values[tp_key]) - _dec(values["adapt_tp_tighten"])
             ),
         }
+        if proposed[tp_key] < MIN_REWARD_RISK * proposed[sl_key]:
+            ledger = _write_ledger(f"{tag}-adapt", {
+                "iteration": "011-autoadapt",
+                "tag": tag,
+                "kind": "adapt",
+                "at": now,
+                "decision": "REJECTED_REWARD_RISK",
+                "exit_mode": "percent",
+                "proposed_sl_pct": str(proposed[sl_key]),
+                "proposed_target_return": str(proposed[tp_key]),
+                "min_reward_risk": str(MIN_REWARD_RISK),
+                "reason": (
+                    "proposed percent-mode target cannot clear the "
+                    "reward:risk floor; adaptation discarded"
+                ),
+            }, ledger_dir)
+            return {"status": "rejected_reward_risk", "tag": tag,
+                    "proposed_sl_pct": str(proposed[sl_key]),
+                    "proposed_target_return": str(proposed[tp_key]),
+                    "min_reward_risk": str(MIN_REWARD_RISK),
+                    "ledger": str(ledger)}
         if guards_on and proposed[tp_key] < fee_floor:
             ledger = _write_ledger(f"{tag}-adapt", {
                 "iteration": "011-autoadapt",
@@ -429,10 +475,14 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
     # the streak are the only admissible baseline; with none, the adaptation is
     # refused rather than written against a self-referential reference.
     baseline_slice = fractions[:-streak_length]
-    if not baseline_slice:
+    minimum_baseline = int(values["adapt_min_baseline_trades"])
+    if len(baseline_slice) < minimum_baseline:
         return {"status": "insufficient_baseline",
-                "reason": ("no outcomes predate the trigger streak; an "
+                "reason": ("fewer baseline outcomes predate the trigger "
+                           "streak than adapt_min_baseline_trades; an "
                            "adaptation cannot be evaluated against itself"),
+                "baseline_window_n": len(baseline_slice),
+                "required_baseline": minimum_baseline,
                 "trigger_streak_n": streak_length}
     baseline = window_stats(baseline_slice, maker_fee)
     revert_to = {sl_key: values[sl_key], tp_key: values[tp_key]}
@@ -503,7 +553,7 @@ def do_adapt(tag, outcomes_path, now, params_path=None,
 
 
 def do_evaluate(tag, outcomes_path, now, params_path=None,
-                ledger_dir=None):
+                ledger_dir=None, maker_fee_path=None):
     params_path = (Path(params_path) if params_path is not None
                    else _default_params_path())
     ledger_dir = (Path(ledger_dir) if ledger_dir is not None
@@ -520,7 +570,7 @@ def do_evaluate(tag, outcomes_path, now, params_path=None,
     if not pending:
         return {"status": "nothing_pending", "tag": tag}
     entry = pending[-1]
-    maker_fee = load_maker_fee()
+    maker_fee = load_maker_fee(maker_fee_path)
     fractions = load_outcomes(outcomes_path)
     minimum = int(values["adapt_min_eval_trades"])
     start = entry.get("outcomes_n_at_adapt")
@@ -586,8 +636,8 @@ def main(argv=None):
     parser.add_argument("--outcomes", required=True)
     parser.add_argument("--tag", default="auto")
     parser.add_argument("--now", default=None)
-    parser.add_argument("--params", default=str(PARAMS_PATH))
-    parser.add_argument("--ledger-dir", default=str(LEDGER_DIR))
+    parser.add_argument("--params", default=str(_default_params_path()))
+    parser.add_argument("--ledger-dir", default=str(_default_ledger_dir()))
     parser.add_argument(
         "--atr-pct", default=None,
         help="entry ATR as a fraction of price (ATR exit mode only). "

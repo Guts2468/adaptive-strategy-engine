@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+MIN_REWARD_RISK = Decimal("1.3")
 
 # name -> (hard_min, hard_max, proposal_step)
 PARAM_SPEC = {
@@ -69,6 +70,7 @@ PARAM_SPEC = {
     "adapt_sl_widen": (0.0, 0.02, 0.005),
     "adapt_tp_tighten": (0.0, 0.02, 0.001),
     "adapt_min_eval_trades": (3.0, 100.0, 1.0),
+    "adapt_min_baseline_trades": (1.0, 50.0, 1.0),
 }
 
 DEFAULTS = {
@@ -81,7 +83,7 @@ DEFAULTS = {
     "vote_trend_weight": 1.0,
     "vote_momentum_weight": 1.0,
     "vol_scale": 1.5,
-    "target_return": 0.015,
+    "target_return": 0.039,
     "trailing_atr_mult": 2.0,
     "veto_bearish_block": 0.0,
     "sl_pct": 0.03,
@@ -96,6 +98,7 @@ DEFAULTS = {
     "adapt_sl_widen": 0.005,
     "adapt_tp_tighten": 0.002,
     "adapt_min_eval_trades": 12.0,
+    "adapt_min_baseline_trades": 5.0,
 }
 
 ENTRY_KEYS = frozenset({"value", "min", "max", "step"})
