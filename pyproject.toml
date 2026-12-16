@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "adaptive-strategy-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Bounded, falsifiable parameter adaptation for a trading strategy, with no broker and no data layer."
 readme = "README.md"
 requires-python = ">=3.10"
