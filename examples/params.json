@@ -1,0 +1,158 @@
+{
+  "best_known": null,
+  "history": [],
+  "params": {
+    "adapt_loss_streak": {
+      "max": 10.0,
+      "min": 2.0,
+      "step": 1.0,
+      "value": 3.0
+    },
+    "adapt_min_baseline_trades": {
+      "max": 50.0,
+      "min": 1.0,
+      "step": 1.0,
+      "value": 5.0
+    },
+    "adapt_min_eval_trades": {
+      "max": 100.0,
+      "min": 3.0,
+      "step": 1.0,
+      "value": 12.0
+    },
+    "adapt_sl_widen": {
+      "max": 0.02,
+      "min": 0.0,
+      "step": 0.005,
+      "value": 0.005
+    },
+    "adapt_tp_tighten": {
+      "max": 0.02,
+      "min": 0.0,
+      "step": 0.001,
+      "value": 0.002
+    },
+    "adaptive_tuner_enabled": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 1.0
+    },
+    "atr_exits_enabled": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 1.0
+    },
+    "ema_fast": {
+      "max": 40.0,
+      "min": 8.0,
+      "step": 2.0,
+      "value": 20.0
+    },
+    "ema_slow": {
+      "max": 120.0,
+      "min": 30.0,
+      "step": 5.0,
+      "value": 50.0
+    },
+    "fee_floor_guard_enabled": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 1.0
+    },
+    "fee_gate_enabled": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 0.0
+    },
+    "rsi_oversold": {
+      "max": 45.0,
+      "min": 20.0,
+      "step": 1.0,
+      "value": 30.0
+    },
+    "rsi_period": {
+      "max": 21.0,
+      "min": 8.0,
+      "step": 1.0,
+      "value": 14.0
+    },
+    "sl_atr_mult": {
+      "max": 5.0,
+      "min": 0.5,
+      "step": 0.25,
+      "value": 1.5
+    },
+    "sl_pct": {
+      "max": 0.1,
+      "min": 0.005,
+      "step": 0.005,
+      "value": 0.03
+    },
+    "target_return": {
+      "max": 0.1,
+      "min": 0.005,
+      "step": 0.005,
+      "value": 0.039
+    },
+    "tp_atr_mult": {
+      "max": 8.0,
+      "min": 0.5,
+      "step": 0.25,
+      "value": 2.0
+    },
+    "trailing_atr_mult": {
+      "max": 6.0,
+      "min": 1.0,
+      "step": 0.25,
+      "value": 2.0
+    },
+    "veto_bearish_block": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 0.0
+    },
+    "vol_gate_enabled": {
+      "max": 1.0,
+      "min": 0.0,
+      "step": 1.0,
+      "value": 0.0
+    },
+    "vol_scale": {
+      "max": 3.0,
+      "min": 0.5,
+      "step": 0.1,
+      "value": 1.5
+    },
+    "vote_momentum_weight": {
+      "max": 2.0,
+      "min": 0.5,
+      "step": 0.1,
+      "value": 1.0
+    },
+    "vote_trend_weight": {
+      "max": 2.0,
+      "min": 0.5,
+      "step": 0.1,
+      "value": 1.0
+    },
+    "zscore_entry": {
+      "max": -0.8,
+      "min": -2.5,
+      "step": 0.1,
+      "value": -1.5
+    },
+    "zscore_meanrev": {
+      "max": 3.5,
+      "min": 1.5,
+      "step": 0.1,
+      "value": 2.0
+    }
+  },
+  "schema_version": 1,
+  "updated_at": "2026-12-01T00:00:00Z"
+}

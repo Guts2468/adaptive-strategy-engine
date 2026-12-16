@@ -1,0 +1,66 @@
+{
+  "product_id": "BTC-USD",
+  "current_price": "100.0",
+  "sentiment": {
+    "label": "BULLISH"
+  },
+  "multi_timeframe": {
+    "per_tf": {
+      "15m": {
+        "bias": "BULLISH",
+        "ema_trend": "BULLISH",
+        "rsi": "48.0",
+        "macd_histogram": "0.3",
+        "macd_histogram_previous": "0.1",
+        "macd_histogram_delta": "0.2",
+        "price_change_pct": "0.4",
+        "consecutive_higher_closes": "1",
+        "bb_lower": "98.0"
+      },
+      "1h": {
+        "bias": "BULLISH",
+        "ema_trend": "BULLISH",
+        "rsi": "45.0",
+        "macd_histogram": "0.5",
+        "macd_histogram_previous": "-0.2",
+        "macd_histogram_delta": "0.7",
+        "price_change_pct": "1.2",
+        "consecutive_higher_closes": "2",
+        "bb_lower": "100.0"
+      },
+      "4h": {
+        "bias": "BULLISH",
+        "ema_trend": "BULLISH",
+        "rsi": "52.0",
+        "macd_histogram": "0.8",
+        "macd_histogram_previous": "0.7",
+        "macd_histogram_delta": "0.1",
+        "price_change_pct": "2.5",
+        "consecutive_higher_closes": "1",
+        "bb_lower": "94.0"
+      }
+    }
+  },
+  "raw_indicators": {
+    "current_price": "100.0",
+    "ema_fast": "105.0",
+    "ema_slow": "101.0",
+    "macd_histogram": "0.8",
+    "rsi": "45.0",
+    "bb_upper": "112.0",
+    "bb_middle": "106.0",
+    "bb_lower": "100.0",
+    "atr_pct": "1.5",
+    "recent_48_candle_range_pct": "4.0"
+  },
+  "decision": {
+    "action": "BUY",
+    "product_id": "BTC-USD",
+    "stop_loss_pct": "1.5",
+    "take_profit_pct": "3.0",
+    "confidence": "HIGH",
+    "setup_quality": "A",
+    "trade_size_usd": "50",
+    "reasoning": "Example fixture: bullish trend with oversold-bounce and rising-MACD triggers."
+  }
+}

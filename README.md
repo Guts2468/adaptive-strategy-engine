@@ -78,13 +78,23 @@ verdict = tuner.do_evaluate("tag-eval", "outcomes.json",
 `{"gross_usdc": "0.60", "notional": "50"}` records, oldest first. The fee file
 is `{"maker_fee_per_side": "0.0050", "taker_fee_per_side": "0.0090"}`.
 
+## Integrating
+
+- Host integration guide, authority semantics, preconditions and parameter ownership:
+  [docs/INTEGRATION.md](docs/INTEGRATION.md)
+- Dict schemas, non-raising validators and percent/fraction helpers:
+  [adaptive_engine/contracts.py](adaptive_engine/contracts.py)
+- Example params, operator inputs, analyst report, outcomes, and the runnable
+  stdlib-only demo host: [examples/](examples/) — run
+  `python3 examples/stub_host.py`
+
 ## Tests
 
-```bash
+```sh
 python -B -X utf8 -m unittest discover -s tests
 ```
 
-25 tests, no network, no fixtures on disk beyond a temporary directory.
+42 tests, no network, no fixtures on disk beyond a temporary directory.
 
 ## Provenance
 

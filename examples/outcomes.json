@@ -1,0 +1,65 @@
+[
+  {
+    "id": "o-001",
+    "timestamp": "2026-11-30T00:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.020"
+  },
+  {
+    "id": "o-002",
+    "timestamp": "2026-11-30T04:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.018"
+  },
+  {
+    "id": "o-003",
+    "timestamp": "2026-11-30T08:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.022"
+  },
+  {
+    "id": "o-004",
+    "timestamp": "2026-11-30T12:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.019"
+  },
+  {
+    "id": "o-005",
+    "timestamp": "2026-11-30T16:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.021"
+  },
+  {
+    "id": "o-006",
+    "timestamp": "2026-11-30T20:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BULLISH",
+    "gross_fraction": "0.017"
+  },
+  {
+    "id": "o-007",
+    "timestamp": "2026-12-01T00:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BEARISH",
+    "gross_fraction": "-0.010"
+  },
+  {
+    "id": "o-008",
+    "timestamp": "2026-12-01T04:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BEARISH",
+    "gross_fraction": "-0.020"
+  },
+  {
+    "id": "o-009",
+    "timestamp": "2026-12-01T08:00:00Z",
+    "symbol": "BTC-USD",
+    "regime": "BEARISH",
+    "gross_fraction": "-0.015"
+  }
+]

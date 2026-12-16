@@ -1,0 +1,118 @@
+"""Integration contract tests: examples, validators, and stub-host cycles."""
+
+import contextlib
+import copy
+import io
+import importlib.util
+import json
+import tempfile
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+from adaptive_engine import contracts, entry, params, tuner
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = ROOT / "examples"
+
+
+def _load_example(name):
+    return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+
+def _load_stub_host():
+    spec = importlib.util.spec_from_file_location(
+        "stub_host", EXAMPLES / "stub_host.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class IntegrationContractTests(unittest.TestCase):
+    def test_example_report_passes_validators_and_is_eligible(self):
+        report = _load_example("analyst_report.json")
+        self.assertEqual(contracts.validate_analyst_report(report), [])
+        self.assertEqual(contracts.validate_gate_report(report), [])
+        decision = dict(report["decision"])
+        verdict = entry.evaluate_entry_policy(report, decision)
+        self.assertEqual(verdict["status"], "ELIGIBLE", verdict)
+        self.assertTrue(verdict["eligible"])
+        self.assertEqual(verdict["reason_codes"], ["POLICY_REQUIREMENTS_MET"])
+
+    def test_example_params_and_outcomes_load_through_public_apis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            params_path = Path(tmp) / "params.json"
+            params_path.write_text(
+                (EXAMPLES / "params.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            loaded = params.load_params_file(params_path)
+            self.assertEqual(loaded["status"], "ok", loaded)
+            fractions = tuner.load_outcomes(EXAMPLES / "outcomes.json")
+            self.assertEqual(len(fractions), 9)
+            self.assertGreaterEqual(
+                len(fractions) - 3,
+                int(loaded["values"]["adapt_min_baseline_trades"]),
+            )
+
+    def test_validators_flag_deleted_keys_and_nonfinite_values(self):
+        report = _load_example("analyst_report.json")
+        deleted = copy.deepcopy(report)
+        del deleted["multi_timeframe"]["per_tf"]["1h"]["rsi"]
+        self.assertTrue(contracts.validate_analyst_report(deleted))
+
+        gate_deleted = copy.deepcopy(report)
+        del gate_deleted["raw_indicators"]["current_price"]
+        self.assertTrue(contracts.validate_gate_report(gate_deleted))
+
+        nonfinite = copy.deepcopy(report)
+        nonfinite["raw_indicators"]["rsi"] = "NaN"
+        nonfinite["raw_indicators"]["atr_pct"] = "inf"
+        gate_errors = contracts.validate_gate_report(nonfinite)
+        self.assertEqual(
+            gate_errors,
+            [
+                "raw_indicators.rsi must be a finite number (got 'NaN')",
+                "raw_indicators.atr_pct must be a finite number (got 'inf')",
+            ],
+        )
+        self.assertTrue(contracts.validate_analyst_report(nonfinite))
+
+        nonfinite_tf = copy.deepcopy(report)
+        nonfinite_tf["multi_timeframe"]["per_tf"]["1h"]["macd_histogram"] = "NaN"
+        self.assertTrue(contracts.validate_analyst_report(nonfinite_tf))
+
+    def test_validators_never_raise_on_malformed_inputs(self):
+        for value in (None, [], "not a dict", 3):
+            self.assertTrue(contracts.validate_analyst_report(value))
+            self.assertTrue(contracts.validate_gate_report(value))
+
+    def test_unit_helpers_return_decimals(self):
+        self.assertEqual(
+            contracts.pct_to_fraction("1.5"), Decimal("0.015")
+        )
+        self.assertEqual(
+            contracts.fraction_to_pct("0.039"), Decimal("3.9")
+        )
+        self.assertIsInstance(contracts.pct_to_fraction(2), Decimal)
+        self.assertIsInstance(contracts.fraction_to_pct("0.2"), Decimal)
+
+    def test_stub_host_cycle_keeps_good_window_and_reverts_bad_window(self):
+        stub_host = _load_stub_host()
+        with contextlib.redirect_stdout(io.StringIO()):
+            kept = stub_host.run_cycle("keep")
+            reverted = stub_host.run_cycle("revert")
+        self.assertEqual(kept["adapt"], "adapted")
+        self.assertEqual(kept["evaluate"], "kept")
+        self.assertEqual(Decimal(str(kept["sl_atr_mult"])), Decimal("1.75"))
+        self.assertEqual(reverted["adapt"], "adapted")
+        self.assertEqual(reverted["evaluate"], "reverted")
+        self.assertEqual(Decimal(str(reverted["sl_atr_mult"])), Decimal("1.5"))
+        self.assertTrue(kept["gate_allowed"])
+        self.assertEqual(kept["trailing"], "RATCHET")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
