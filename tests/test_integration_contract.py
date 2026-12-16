@@ -84,6 +84,10 @@ class IntegrationContractTests(unittest.TestCase):
         nonfinite_tf["multi_timeframe"]["per_tf"]["1h"]["macd_histogram"] = "NaN"
         self.assertTrue(contracts.validate_analyst_report(nonfinite_tf))
 
+        decision_deleted = copy.deepcopy(report)
+        del decision_deleted["decision"]["stop_loss_pct"]
+        self.assertTrue(contracts.validate_analyst_report(decision_deleted))
+
     def test_validators_never_raise_on_malformed_inputs(self):
         for value in (None, [], "not a dict", 3):
             self.assertTrue(contracts.validate_analyst_report(value))

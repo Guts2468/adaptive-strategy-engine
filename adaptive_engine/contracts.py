@@ -204,7 +204,8 @@ def validate_analyst_report(report: Any) -> list[str]:
     """Return human-readable errors for an analyst report; never raises.
 
     Validates the fields actually read by ``entry.py`` (including the shared
-    ``raw_indicators`` fields) plus the optional example-bundled decision.
+    ``raw_indicators`` fields) plus the optional example-bundled decision
+    (core action/stop/take fields are validated when that bundle is present).
     """
     errors: list[str] = []
     try:
@@ -317,10 +318,14 @@ def validate_analyst_report(report: Any) -> list[str]:
             if not isinstance(decision, dict):
                 errors.append("decision, when present, must be an object")
             else:
-                if "action" in decision:
+                if "action" not in decision:
+                    errors.append("decision.action is required")
+                else:
                     _check_text(errors, "decision.action", decision.get("action"))
                 for key in ("stop_loss_pct", "take_profit_pct"):
-                    if key in decision:
+                    if key not in decision:
+                        errors.append(f"decision.{key} is required")
+                    else:
                         _check_number(errors, f"decision.{key}", decision.get(key))
     except Exception as exc:  # Validators must never raise on hostile input.
         errors.append(f"analyst report validation failed: {exc}")

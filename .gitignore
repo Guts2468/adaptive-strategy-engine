@@ -6,3 +6,4 @@ dist/
 *.egg-info/
 params/
 ledgers/
+.omo/

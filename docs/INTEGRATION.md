@@ -43,6 +43,10 @@ host capabilities:
       outcomes stream (append-only, never reorder/regenerate), including
       post-adaptation outcomes after `tuner.do_adapt` records
       `outcomes_n_at_adapt`.
+- [ ] **Strategy/signal kernel and offline evaluator.** Produce the analyst
+      report and decision dict, and derive closed-candle per-timeframe raw
+      indicators and outcomes from the host's candle database. This library
+      does not call an LLM, read candles, or query a database.
 - [ ] **Single writer for params/ledgers/outcomes.** Serialize mutations to
       `params.json`, the ledger directory, and the outcomes file. No file
       locking is provided by this library.
@@ -67,7 +71,7 @@ Read by `entry.evaluate_entry_policy` / `entry.build_entry_policy_shadow`.
 | `macd_histogram_delta` | finite number | Histogram change in price units | 1h, 4h | `entry.py:132`, `entry.py:137` |
 | `price_change_pct` | finite number | PERCENT price change (`1.0` = 1%) | 1h, 4h | `entry.py:133`, `entry.py:138` |
 | `consecutive_higher_closes` | finite number | COUNT of consecutive higher closes | 1h | `entry.py:134`, `entry.py:175` |
-| `bb_lower` | finite number | Lower Bollinger band in price units | 1h | `entry.py:113`, `entry.py:114` |
+| `bb_lower` | finite number | Lower Bollinger band in price units | 1h | `entry.py:113` (raw fallback `entry.py:115`) |
 
 ### `AnalystReport` — top-level analyst report
 
@@ -88,8 +92,8 @@ Read by `entry.evaluate_entry_policy` / `entry.build_entry_policy_shadow`.
 | --- | --- | --- | --- |
 | `action` | string label | Only `BUY` is policed; other actions pass through | read `entry.py:371`, `entry.py:407` |
 | `product_id` | string | Instrument id | read `entry.py:378` |
-| `stop_loss_pct` | finite number | PERCENT of entry price (`1.5` = 1.5%) | read `entry.py:197`, `entry.py:222-231` |
-| `take_profit_pct` | finite number | PERCENT of entry price (`3.0` = 3.0%) | read `entry.py:198`, `entry.py:222-231` |
+| `stop_loss_pct` | finite number | PERCENT of entry price (`1.5` = 1.5%) | read `entry.py:197`, validated/reach `entry.py:220-231` |
+| `take_profit_pct` | finite number | PERCENT of entry price (`3.0` = 3.0%) | read `entry.py:198`, validated/reach `entry.py:220-231` |
 | `reasoning` | string | Appended to block reasoning | read `entry.py:415` |
 | `confidence` | string | Set to `LOW` on block | written `entry.py:419` |
 | `setup_quality` | string | Set to `C` on block | written `entry.py:420` |
@@ -155,7 +159,7 @@ Read by `trailing.plan_trail` at `trailing.py:231`.
 | Module | Failure mode | Authority | Practical consequence |
 | --- | --- | --- | --- |
 | `entry.evaluate_entry_policy` | Fail closed | Deterministic admissibility only; never sizes/places | Missing/malformed evidence or invalid exit reachability blocks a BUY (`enforce_entry_policy` rewrites it to HOLD). It never promotes a blocked decision. |
-| `gate.review_candidate` | Fail open to baseline admission; veto-only | Default-off narrowing veto | Gate off, invalid/missing params, or missing indicator evidence returns `(True, incident)` and baseline admission continues. When on and evidence is valid, it can only return `False` to veto an already-gated candidate; it never approves. |
+| `gate.review_candidate` | Fail open to baseline admission; veto-only | Default-off narrowing veto | Gate off or missing indicator evidence returns `(True, None)`; invalid/missing params returns `(True, incident_string)`; both preserve baseline admission. When on and evidence is valid, it can only return `False` to veto an already-gated candidate; it never approves. |
 | `tuner.do_adapt` / `do_evaluate` | Refuse without evidence | Bounded adaptation + auto-revert | No disjoint baseline ≥ `adapt_min_baseline_trades`, pending falsifier, fee-floor breach, drift breach, or percent-mode RR breach refuses without changing params. Evaluation reverts when post-change mean net is below the recorded baseline. |
 | `trailing.plan_trail` | Returns `RECONCILIATION_REQUIRED` on bad data | Decision only; no broker/state I/O | Host must reconcile prices/state/orders and must never invent a price or skip quantization. |
 
@@ -169,11 +173,11 @@ Read by `trailing.plan_trail` at `trailing.py:231`.
   and the trigger streak); any reordering invalidates the recorded baseline
   and post-change window.
 - **Net outcomes are judged at the assumed maker fee.** `tuner` subtracts
-  `2 * maker_fee_per_side` for net window statistics, so declare fees honestly.
-  A taker-executing host's verdicts are biased by the maker-fee assumption
-  (the fee-floor guard separately uses the WORSE declared maker/taker fee plus
-  margin). Document/report the assumption; do not treat maker-net statistics
-  as taker-net execution accounting.
+  `2 * maker_fee_per_side` for net window statistics, so taker-executing hosts
+  get conservative-biased verdicts; declare fees honestly. The fee-floor guard
+  separately uses the WORSE declared maker/taker fee plus margin. Document the
+  assumption; do not treat maker-net statistics as taker-net execution
+  accounting.
 - **Fee file format** (`operator_inputs.json`):
   `{"maker_fee_per_side": "0.0050", "taker_fee_per_side": "0.0090"}`.
   Values are per-side FRACTIONS of notional. Missing/malformed files fall
@@ -214,10 +218,10 @@ called out) and the host must enforce it or ignore it consciously.
 | `vote_trend_weight` | engine-enforced | `gate.py:233` uses it in vote scoring. |
 | `vote_momentum_weight` | engine-enforced | `gate.py:234` uses it in vote scoring. |
 | `vol_scale` | host-owned | Dead knob: not read by any runtime code; host must enforce or ignore. |
-| `target_return` | engine-enforced | `tuner.py:317-323` uses percent-mode adaptation and RR floor; host exits also consume it. |
+| `target_return` | engine-enforced | `tuner.py:317-345` uses percent-mode adaptation and RR floor; host exits also consume it. |
 | `trailing_atr_mult` | host-owned | Dead knob: trailing policy uses its own keys, not this param. |
 | `veto_bearish_block` | host-owned | Dead knob: entry's bearish news check is independent; host must enforce or ignore. |
-| `sl_pct` | engine-enforced | `tuner.py:317-323` uses percent-mode adaptation and RR floor; host exits also consume it. |
+| `sl_pct` | engine-enforced | `tuner.py:317-345` uses percent-mode adaptation and RR floor; host exits also consume it. |
 | `atr_exits_enabled` | engine-enforced | `tuner.py:304` chooses ATR vs percent mode; `gate.py:280` gates ATR fee-floor veto. |
 | `sl_atr_mult` | engine-enforced | `tuner.py:305-314` adapts/clamps; `gate.py:266` computes ATR target. |
 | `tp_atr_mult` | engine-enforced | `tuner.py:305-314` adapts/clamps; `gate.py:267` computes ATR target. |
