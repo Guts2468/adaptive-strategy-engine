@@ -4,6 +4,17 @@ Notable changes to `adaptive-strategy-engine`. Versions follow SemVer-style
 numbers; the project is pre-1.0 and wire formats change only with an explicit
 migration note.
 
+## [Unreleased]
+
+### Added
+
+- README "Readiness and known limitations" section documenting verified scope,
+  host-side prerequisites, and known pre-1.0 limitations.
+
+### Fixed
+
+- `adaptive_engine.__version__` synced to `0.2.0` (matching `pyproject.toml`).
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

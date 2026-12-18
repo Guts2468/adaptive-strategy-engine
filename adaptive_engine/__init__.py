@@ -17,4 +17,4 @@ Public surface:
 * ``trailing`` -- a pure trailing-take-profit decision, Decimal only.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -88,6 +88,52 @@ is `{"maker_fee_per_side": "0.0050", "taker_fee_per_side": "0.0090"}`.
   stdlib-only demo host: [examples/](examples/) — run
   `python3 examples/stub_host.py`
 
+## Readiness and known limitations
+
+**Status:** `v0.2.0` is engineering-ready as a bounded library component for
+host integration and shadow/paper validation. It is not a standalone trading
+system and is not production-proven for live trading without host wiring and
+staged verification.
+
+Verified:
+
+- 43 tests pass locally; GitHub Actions CI is green on Python 3.10–3.14.
+- Tuner CLI help, stub-host cycle (keep and revert paths), and contract
+  validation tests pass.
+- Stdlib only, `Decimal` money math, no network/broker/database side effects.
+
+The host must still supply:
+
+- Closed-candle indicators per timeframe, the analyst report/decision, and the
+  `raw_indicators` dict matching [adaptive_engine/contracts.py](adaptive_engine/contracts.py).
+- Broker adapter, position sizing, order placement/cancellation/replacement,
+  and account state.
+- Trailing watcher that persists `TrailingState`, quantizes trail prices, and
+  reconciles/replaces orders for every `plan_trail` status.
+- Append-only, ordered outcome recorder feeding `OutcomeRecord` entries.
+- Single-writer serialization for `params.json`, ledger files, and outcomes
+  (no file locking is provided).
+- Explicit enforcement of contract validators, gate activation/`fee_path`, and
+  accurate operator fee inputs.
+
+Known limitations:
+
+- Entry policy is opening-BUY admissibility only; SELL/HOLD logic and broader
+  portfolio/risk controls stay in the host.
+- Some parameters are host-owned or dormant (`ema_fast`, `ema_slow`,
+  `rsi_period`, `vol_gate_enabled`, `fee_gate_enabled`,
+  `veto_bearish_block`, `vol_scale`, `trailing_atr_mult`); setting them does
+  not cause engine enforcement.
+- Tuner net verdicts are only as good as the declared fee file and ordered
+  outcome stream: net windows use the assumed maker fee while the fee-floor
+  guard uses the worse declared side.
+- The library has no network layer, daemon, persistence service, file locking,
+  or bundled distribution artifact; integration is by source/path or host
+  packaging. It is pre-1.0; wire-format compatibility rules are documented in
+  [docs/INTEGRATION.md](docs/INTEGRATION.md) rather than enforced by a
+  `schema_version` field.
+- Validators are non-blocking helpers unless the host chooses to enforce them.
+
 ## Tests
 
 ```sh
