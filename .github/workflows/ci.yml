@@ -49,5 +49,6 @@ jobs:
           tmpdir="$(mktemp -d)"
           python -m pip wheel --no-deps . -w "$tmpdir/wheels"
           python -m zipfile -e "$tmpdir/wheels"/adaptive_strategy_engine-*.whl "$tmpdir/site"
-          PYTHONPATH="$tmpdir/site" python -c "import adaptive_engine, pathlib; pkg = pathlib.Path(adaptive_engine.__file__).resolve().parent; assert (pkg / 'contracts.py').is_file(), pkg; assert (pkg / 'py.typed').is_file(), pkg; print('packaging smoke ok', adaptive_engine.__version__, pkg)"
+          cd "$tmpdir/site"
+          python -c "import adaptive_engine, pathlib; pkg = pathlib.Path(adaptive_engine.__file__).resolve().parent; assert (pkg / 'contracts.py').is_file(), pkg; assert (pkg / 'py.typed').is_file(), pkg; print('packaging smoke ok', adaptive_engine.__version__, pkg)"
 

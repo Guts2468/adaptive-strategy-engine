@@ -26,6 +26,10 @@ migration note.
 - `trailing.plan_trail` now refuses `pullback_pct >= 100` when
   `fee_floor_pct > 0` as `RECONCILIATION_REQUIRED`/`invalid_policy` instead of
   letting `Decimal` raise on the fee-floor inequality.
+- CI packaging smoke imports the extracted wheel from its own directory so a
+  source checkout cannot shadow it.
+- Modern SPDX license metadata (`license = "MIT"`, `license-files`) replaces
+  the deprecated license table/classifier.
 
 ## [0.2.0] - 2026-12-16
 
