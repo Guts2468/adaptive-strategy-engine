@@ -50,6 +50,8 @@ instead of guessing by hand.
 from decimal import Decimal, InvalidOperation
 from typing import Any, TypedDict
 
+from .trailing import DEFAULT_POLICY, TRAIL_CALCULATION
+
 NumberLike = str | int | float | Decimal
 
 DORMANT_HOST_OWNED_PARAMS = frozenset({
@@ -406,6 +408,170 @@ def validate_gate_report(report: Any) -> list[str]:
     return errors
 
 
+def _finite_decimal(value: Any) -> Decimal | None:
+    """Parse a finite Decimal; refuse bool/None/junk. Mirrors trailing.py."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return parsed if parsed.is_finite() else None
+
+
+def validate_outcome_record(record: Any) -> list[str]:
+    """Return human-readable errors for one OutcomeRecord; never raises.
+
+    Accepts a finite ``gross_fraction``, or finite ``gross_usdc`` plus finite
+    ``notional`` with ``notional > 0``. Extra keys are accepted and ignored.
+    """
+    errors: list[str] = []
+    try:
+        if not isinstance(record, dict):
+            return ["outcome record must be an object"]
+        if "gross_fraction" in record:
+            if not _finite_number(record.get("gross_fraction")):
+                errors.append(
+                    "gross_fraction must be a finite number "
+                    f"(got {record.get('gross_fraction')!r})"
+                )
+            return errors
+        if "gross_usdc" in record and "notional" in record:
+            _check_number(errors, "gross_usdc", record.get("gross_usdc"))
+            _check_number(errors, "notional", record.get("notional"))
+            notional = _finite_decimal(record.get("notional"))
+            if notional is not None and notional <= 0:
+                errors.append("notional must be > 0")
+            return errors
+        errors.append(
+            "outcome record requires finite gross_fraction, or finite "
+            "gross_usdc plus finite notional > 0"
+        )
+    except Exception as exc:
+        errors.append(f"outcome record validation failed: {exc}")
+    return errors
+
+
+def validate_outcomes(records: Any) -> list[str]:
+    """Return human-readable errors for an outcomes list; never raises."""
+    errors: list[str] = []
+    try:
+        if not isinstance(records, list):
+            return ["outcomes must be a list"]
+        for index, record in enumerate(records):
+            for error in validate_outcome_record(record):
+                errors.append(f"outcome {index}: {error}")
+    except Exception as exc:
+        errors.append(f"outcomes validation failed: {exc}")
+    return errors
+
+
+def validate_trailing_policy(policy: Any) -> list[str]:
+    """Return human-readable errors for a TrailingPolicy; never raises.
+
+    Partial dicts merge over ``trailing.DEFAULT_POLICY``. ``None`` is treated
+    as the default policy, matching ``trailing.plan_trail``.
+    """
+    errors: list[str] = []
+    try:
+        if policy is None:
+            merged = dict(DEFAULT_POLICY)
+        elif isinstance(policy, dict):
+            merged = dict(DEFAULT_POLICY)
+            merged.update(policy)
+        else:
+            return ["trailing policy must be an object"]
+
+        if merged.get("calculation") != TRAIL_CALCULATION:
+            errors.append(
+                "calculation must be "
+                f"{TRAIL_CALCULATION!r} (got {merged.get('calculation')!r})"
+            )
+
+        activation = _finite_decimal(merged.get("activation_pct"))
+        pullback = _finite_decimal(merged.get("pullback_pct"))
+        fee_floor = _finite_decimal(merged.get("fee_floor_pct"))
+        increment = _finite_decimal(merged.get("min_increment_bps"))
+
+        if activation is None or activation <= 0:
+            errors.append(
+                "activation_pct must be a finite number > 0 "
+                f"(got {merged.get('activation_pct')!r})"
+            )
+        if pullback is None or pullback <= 0:
+            errors.append(
+                "pullback_pct must be a finite number > 0 "
+                f"(got {merged.get('pullback_pct')!r})"
+            )
+        if fee_floor is None or fee_floor < 0:
+            errors.append(
+                "fee_floor_pct must be a finite number >= 0 "
+                f"(got {merged.get('fee_floor_pct')!r})"
+            )
+        if increment is None or increment < 0:
+            errors.append(
+                "min_increment_bps must be a finite number >= 0 "
+                f"(got {merged.get('min_increment_bps')!r})"
+            )
+
+        if (
+            activation is not None
+            and pullback is not None
+            and fee_floor is not None
+            and fee_floor > 0
+            and pullback > 0
+        ):
+            hundred = Decimal("100")
+            one = Decimal("1")
+            denom = one - pullback / hundred
+            if denom <= 0:
+                errors.append(
+                    "pullback_pct must be < 100 when fee_floor_pct > 0"
+                )
+            else:
+                required = ((one + fee_floor / hundred) / denom - one) * hundred
+                if activation < required:
+                    errors.append(
+                        "activation_pct must clear the fee floor with room "
+                        "for the pullback "
+                        f"(activation_pct={activation}, required>={required})"
+                    )
+    except Exception as exc:
+        errors.append(f"trailing policy validation failed: {exc}")
+    return errors
+
+
+def validate_trailing_state(state: Any) -> list[str]:
+    """Return human-readable errors for a TrailingState; never raises.
+
+    ``highest_trail`` may be absent, blank, or None, or a finite positive
+    decimal string/number, matching ``trailing.plan_trail``. ``armed``, if
+    present, must be a bool.
+    """
+    errors: list[str] = []
+    try:
+        if not isinstance(state, dict):
+            return ["trailing state must be an object"]
+        if "highest_trail" in state:
+            raw_highest = state.get("highest_trail")
+            if isinstance(raw_highest, str) and not raw_highest.strip():
+                raw_highest = None
+            if raw_highest is not None:
+                highest = _finite_decimal(raw_highest)
+                if highest is None or highest <= 0:
+                    errors.append(
+                        "highest_trail must be a finite positive number "
+                        f"(got {state.get('highest_trail')!r})"
+                    )
+        if "armed" in state and not isinstance(state.get("armed"), bool):
+            errors.append(
+                f"armed must be a bool (got {state.get('armed')!r})"
+            )
+    except Exception as exc:
+        errors.append(f"trailing state validation failed: {exc}")
+    return errors
+
+
 def pct_to_fraction(value: NumberLike) -> Decimal:
     """Convert a PERCENT number (1.5 = 1.5%) to a Decimal FRACTION (0.015)."""
     return Decimal(str(value).strip()) / Decimal("100")
@@ -432,4 +598,8 @@ __all__ = [
     "pct_to_fraction",
     "validate_analyst_report",
     "validate_gate_report",
+    "validate_outcome_record",
+    "validate_outcomes",
+    "validate_trailing_policy",
+    "validate_trailing_state",
 ]

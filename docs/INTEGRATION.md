@@ -6,6 +6,11 @@ explicit with `TypedDict` schemas and non-raising validators. Nothing in the
 contracts module changes runtime behavior; invalid reports are still handled
 exactly as the existing modules handle them.
 
+Public signatures, units, and failure behavior for every module are listed in
+[API.md](API.md). Repository license, contribution, and security notes are in
+[`LICENSE`](../LICENSE), [`CONTRIBUTING.md`](../CONTRIBUTING.md), and
+[`SECURITY.md`](../SECURITY.md).
+
 Run the runnable demo host from the repository root:
 
 ```bash
@@ -127,6 +132,9 @@ ambiguous.
 ### `OutcomeRecord` — element of the outcomes JSON list
 
 Read by `tuner.load_outcomes` (`adaptive_engine/tuner.py:135`).
+Validate one record with `contracts.validate_outcome_record` and a full
+outcomes list with `contracts.validate_outcomes`. Both helpers are
+non-raising and do not change tuner runtime behavior.
 
 | Field | Type | Unit / meaning | Requirement |
 | --- | --- | --- | --- |
@@ -138,6 +146,9 @@ Read by `tuner.load_outcomes` (`adaptive_engine/tuner.py:135`).
 ### `TrailingPolicy` — policy dict merged over `DEFAULT_POLICY`
 
 Source: `adaptive_engine/trailing.py:48-57`, read at `trailing.py:122-128`.
+Validate with `contracts.validate_trailing_policy`. Partial dicts and `None`
+merge over `DEFAULT_POLICY`. The helper is non-raising and does not change
+`plan_trail` runtime behavior.
 
 | Field | Type | Unit / meaning | Default |
 | --- | --- | --- | --- |
@@ -150,6 +161,9 @@ Source: `adaptive_engine/trailing.py:48-57`, read at `trailing.py:122-128`.
 ### `TrailingState` — persisted state for one position
 
 Read by `trailing.plan_trail` at `trailing.py:231`.
+Validate with `contracts.validate_trailing_state`. `highest_trail` may be
+absent, blank, or `None`, or a finite positive decimal string/number.
+`armed`, if present, must be a bool. The helper is non-raising.
 
 | Field | Type | Unit / meaning | Behavior |
 | --- | --- | --- | --- |

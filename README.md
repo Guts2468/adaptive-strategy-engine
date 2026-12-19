@@ -78,10 +78,40 @@ verdict = tuner.do_evaluate("tag-eval", "outcomes.json",
 `{"gross_usdc": "0.60", "notional": "50"}` records, oldest first. The fee file
 is `{"maker_fee_per_side": "0.0050", "taker_fee_per_side": "0.0090"}`.
 
+## Installation
+
+This package is not published on PyPI. Install from a local checkout or from
+the public git repository.
+
+Local / path install from a clone:
+
+```sh
+pip install .
+```
+
+Git URL install:
+
+```sh
+pip install "git+https://github.com/Guts2468/adaptive-strategy-engine.git"
+```
+
+Run the source tests without installing:
+
+```sh
+python -B -m unittest discover -s tests
+```
+
+Public API reference: [docs/API.md](docs/API.md). Host wiring:
+[docs/INTEGRATION.md](docs/INTEGRATION.md). Contribution and security notes:
+[CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
+[LICENSE](LICENSE).
+
 ## Integrating
 
 - Host integration guide, authority semantics, preconditions and parameter ownership:
   [docs/INTEGRATION.md](docs/INTEGRATION.md)
+- Public API reference (signatures, units, failure behavior):
+  [docs/API.md](docs/API.md)
 - Dict schemas, non-raising validators and percent/fraction helpers:
   [adaptive_engine/contracts.py](adaptive_engine/contracts.py)
 - Example params, operator inputs, analyst report, outcomes, and the runnable
@@ -140,7 +170,7 @@ Known limitations:
 python -B -X utf8 -m unittest discover -s tests
 ```
 
-43 tests, no network, no fixtures on disk beyond a temporary directory.
+53 tests, no network, no fixtures on disk beyond a temporary directory.
 
 ## Provenance
 

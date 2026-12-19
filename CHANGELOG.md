@@ -8,6 +8,15 @@ migration note.
 
 ### Added
 
+- Public repository files: `LICENSE` (MIT), `CONTRIBUTING.md`, and
+  `SECURITY.md`.
+- `pyproject.toml` URLs, keywords, and classifiers for public consumption.
+- Version-integrity test that `adaptive_engine.__version__` matches
+  `pyproject.toml`, plus a CI packaging smoke check on Python 3.12.
+- Public API reference [`docs/API.md`](docs/API.md) and README installation
+  instructions (local/path and git URL; not a PyPI claim).
+- Non-raising validators `validate_outcome_record`, `validate_outcomes`,
+  `validate_trailing_policy`, and `validate_trailing_state`.
 - README "Readiness and known limitations" section documenting verified scope,
   host-side prerequisites, and known pre-1.0 limitations.
 

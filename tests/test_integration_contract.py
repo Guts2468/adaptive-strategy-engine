@@ -148,6 +148,179 @@ class IntegrationContractTests(unittest.TestCase):
         for value in (None, [], "not a dict", 3):
             self.assertTrue(contracts.validate_analyst_report(value))
             self.assertTrue(contracts.validate_gate_report(value))
+            self.assertTrue(contracts.validate_outcome_record(value))
+            if value == []:
+                self.assertEqual(contracts.validate_outcomes(value), [])
+            else:
+                self.assertTrue(contracts.validate_outcomes(value))
+            if value is None:
+                self.assertEqual(contracts.validate_trailing_policy(value), [])
+            else:
+                self.assertTrue(contracts.validate_trailing_policy(value))
+            self.assertTrue(contracts.validate_trailing_state(value))
+
+    def test_new_validators_are_exported(self):
+        for name in (
+            "validate_outcome_record",
+            "validate_outcomes",
+            "validate_trailing_policy",
+            "validate_trailing_state",
+        ):
+            self.assertIn(name, contracts.__all__)
+            self.assertTrue(callable(getattr(contracts, name)))
+
+    def test_example_outcomes_pass_new_validators(self):
+        records = _load_example("outcomes.json")
+        self.assertEqual(contracts.validate_outcomes(records), [])
+        for record in records:
+            self.assertEqual(contracts.validate_outcome_record(record), [])
+
+    def test_validate_outcome_record_accepts_fraction_or_usdc_notional(self):
+        self.assertEqual(
+            contracts.validate_outcome_record({"gross_fraction": "0.012"}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_outcome_record(
+                {"gross_usdc": "0.60", "notional": "50"}
+            ),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_outcome_record(
+                {
+                    "gross_fraction": "0.012",
+                    "id": "o-001",
+                    "timestamp": "2026-12-01T00:00:00Z",
+                    "symbol": "BTC-USD",
+                    "regime": "BULLISH",
+                }
+            ),
+            [],
+        )
+
+    def test_validate_outcome_record_flags_missing_wrong_and_nonfinite(self):
+        self.assertTrue(contracts.validate_outcome_record({}))
+        self.assertTrue(
+            contracts.validate_outcome_record({"gross_fraction": "NaN"})
+        )
+        self.assertTrue(
+            contracts.validate_outcome_record(
+                {"gross_usdc": "0.60", "notional": "0"}
+            )
+        )
+        self.assertTrue(
+            contracts.validate_outcome_record(
+                {"gross_usdc": "inf", "notional": "50"}
+            )
+        )
+        self.assertTrue(
+            contracts.validate_outcome_record({"gross_usdc": "0.60"})
+        )
+        self.assertTrue(contracts.validate_outcome_record("not a dict"))
+
+    def test_validate_outcomes_requires_a_list_and_checks_each_element(self):
+        self.assertTrue(contracts.validate_outcomes({"gross_fraction": "0.1"}))
+        errors = contracts.validate_outcomes(
+            [{"gross_fraction": "0.012"}, {"gross_fraction": "NaN"}, "bad"]
+        )
+        self.assertTrue(any("1" in error for error in errors), errors)
+        self.assertTrue(any("2" in error for error in errors), errors)
+
+    def test_validate_trailing_policy_accepts_defaults_and_partial_dicts(self):
+        self.assertEqual(contracts.validate_trailing_policy(None), [])
+        self.assertEqual(contracts.validate_trailing_policy({}), [])
+        self.assertEqual(
+            contracts.validate_trailing_policy({"activation_pct": "3.0"}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_policy(
+                {
+                    "calculation": "peak_price_percent_v1",
+                    "activation_pct": "3.0",
+                    "pullback_pct": "0.6",
+                    "fee_floor_pct": "2.3",
+                    "min_increment_bps": "5",
+                }
+            ),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_policy(
+                {"fee_floor_pct": "0", "activation_pct": "0.1"}
+            ),
+            [],
+        )
+
+    def test_validate_trailing_policy_flags_invalid_fields(self):
+        self.assertTrue(
+            contracts.validate_trailing_policy(
+                {"calculation": "other_calc"}
+            )
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy({"activation_pct": "0"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy({"pullback_pct": "-1"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy({"fee_floor_pct": "-0.1"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy({"min_increment_bps": "-1"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy({"activation_pct": "NaN"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_policy(
+                {"activation_pct": "2.0", "fee_floor_pct": "2.3"}
+            )
+        )
+        self.assertTrue(contracts.validate_trailing_policy("not a dict"))
+
+    def test_validate_trailing_state_accepts_blank_and_positive_highest(self):
+        self.assertEqual(contracts.validate_trailing_state({}), [])
+        self.assertEqual(
+            contracts.validate_trailing_state({"highest_trail": None}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_state({"highest_trail": ""}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_state({"highest_trail": "  "}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_state({"highest_trail": "101.5"}),
+            [],
+        )
+        self.assertEqual(
+            contracts.validate_trailing_state(
+                {"highest_trail": 101.5, "armed": True}
+            ),
+            [],
+        )
+
+    def test_validate_trailing_state_flags_invalid_fields(self):
+        self.assertTrue(
+            contracts.validate_trailing_state({"highest_trail": "0"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_state({"highest_trail": "-1"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_state({"highest_trail": "NaN"})
+        )
+        self.assertTrue(
+            contracts.validate_trailing_state({"armed": "yes"})
+        )
+        self.assertTrue(contracts.validate_trailing_state(["not", "a", "dict"]))
+        self.assertTrue(contracts.validate_trailing_state(None))
 
     def test_unit_helpers_return_decimals(self):
         self.assertEqual(
