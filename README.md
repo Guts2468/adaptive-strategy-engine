@@ -127,7 +127,7 @@ staged verification.
 
 Verified:
 
-- 43 tests pass locally; GitHub Actions CI is green on Python 3.10–3.14.
+- 54 tests pass locally; GitHub Actions CI is green on Python 3.10–3.14.
 - Tuner CLI help, stub-host cycle (keep and revert paths), and contract
   validation tests pass.
 - Stdlib only, `Decimal` money math, no network/broker/database side effects.
@@ -170,7 +170,7 @@ Known limitations:
 python -B -X utf8 -m unittest discover -s tests
 ```
 
-53 tests, no network, no fixtures on disk beyond a temporary directory.
+54 tests, no network, no fixtures on disk beyond a temporary directory.
 
 ## Provenance
 

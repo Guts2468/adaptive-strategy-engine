@@ -23,6 +23,9 @@ migration note.
 ### Fixed
 
 - `adaptive_engine.__version__` synced to `0.2.0` (matching `pyproject.toml`).
+- `trailing.plan_trail` now refuses `pullback_pct >= 100` when
+  `fee_floor_pct > 0` as `RECONCILIATION_REQUIRED`/`invalid_policy` instead of
+  letting `Decimal` raise on the fee-floor inequality.
 
 ## [0.2.0] - 2026-12-16
 

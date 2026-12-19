@@ -38,6 +38,14 @@ class TrailingTests(unittest.TestCase):
         self.assertEqual(result["reason"], "invalid_entry_price")
         self.assertIsNone(result["trail_price"])
 
+    def test_pullback_at_100_percent_with_fee_floor_requires_reconciliation(self):
+        result = trailing.plan_trail(
+            entry_price="100", peak_price="110", current_price="105",
+            policy={"fee_floor_pct": "2.3", "pullback_pct": "100"},
+        )
+        self.assertEqual(result["status"], "RECONCILIATION_REQUIRED", result)
+        self.assertEqual(result["reason"], "invalid_policy", result)
+
     def test_peak_below_entry_requires_reconciliation(self):
         result = trailing.plan_trail(
             entry_price="100", peak_price="90", current_price="95")

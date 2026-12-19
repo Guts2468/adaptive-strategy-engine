@@ -148,7 +148,9 @@ non-raising and do not change tuner runtime behavior.
 Source: `adaptive_engine/trailing.py:48-57`, read at `trailing.py:122-128`.
 Validate with `contracts.validate_trailing_policy`. Partial dicts and `None`
 merge over `DEFAULT_POLICY`. The helper is non-raising and does not change
-`plan_trail` runtime behavior.
+`plan_trail` runtime behavior; it also flags `pullback_pct >= 100` when
+`fee_floor_pct > 0`, the same case `plan_trail` now refuses as
+`invalid_policy`.
 
 | Field | Type | Unit / meaning | Default |
 | --- | --- | --- | --- |

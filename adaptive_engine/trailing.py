@@ -138,11 +138,15 @@ def _resolve_policy(policy):
     # Activation must be far enough above the fee floor that, at the exact
     # arming price, the pullback trail still clears entry + round-trip fees.
     # Otherwise the fee floor would lift the trail above market and the next
-    # evaluation would sell at a fee-negative price.
+    # evaluation would sell at a fee-negative price. A pullback of 100% or
+    # more makes that arming-price inequality undefined, so refuse it instead
+    # of letting Decimal raise.
     if fee_floor > ZERO:
+        denom = ONE - pullback / HUNDRED
+        if denom <= ZERO:
+            return merged, None, "invalid_policy"
         required = (
-            (ONE + fee_floor / HUNDRED) / (ONE - pullback / HUNDRED)
-            - ONE
+            (ONE + fee_floor / HUNDRED) / denom - ONE
         ) * HUNDRED
         if activation < required:
             return merged, None, "activation_below_fee_floor"

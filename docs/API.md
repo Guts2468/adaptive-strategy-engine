@@ -368,7 +368,8 @@ Require a list and validate each element. Errors are prefixed with
 `None` or a partial dict merges over `DEFAULT_POLICY`. Checks
 `calculation == peak_price_percent_v1`, `activation_pct > 0`,
 `pullback_pct > 0`, `fee_floor_pct >= 0`, `min_increment_bps >= 0`, and the
-activation-vs-fee-floor rule when `fee_floor_pct > 0`.
+activation-vs-fee-floor rule when `fee_floor_pct > 0` (including
+`pullback_pct < 100`, which makes that inequality well-defined).
 
 #### `validate_trailing_state(state) -> list[str]`
 
